@@ -53,7 +53,7 @@ clean:
 	go clean
 	rm -rf vendor dist $(EXECUTABLE)
 
-# pins the Dockerfile's base images to their current digest (requires docker buildx); Dependabot keeps them updated
+# pins the Dockerfile's base images to their current digest (requires docker buildx); Renovate keeps them updated
 pin-images:
 	.github/scripts/pin-images.py Dockerfile
 

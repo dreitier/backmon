@@ -1,0 +1,48 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "backmon: Go modules, Dockerfile base images (tags and digests), GitHub Actions, pre-commit hooks, CI tools. PR titles decide the release: build(deps) → patch release (code and image that users run), ci(deps) → none.",
+  "extends": [
+    "github>dreitier/shared-ci-components//renovate/default",
+    "github>dreitier/shared-ci-components//renovate/ci-tooling"
+  ],
+  "postUpdateOptions": [
+    "gomodTidy"
+  ],
+  "packageRules": [
+    {
+      "description": "Go modules and base images end up in the binary and the image → build(deps): patch release",
+      "matchManagers": [
+        "gomod",
+        "dockerfile"
+      ],
+      "semanticCommitType": "build"
+    },
+    {
+      "description": "The AWS SDK modules are released together and should be updated together",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "github.com/aws/**"
+      ],
+      "groupName": "AWS SDK"
+    },
+    {
+      "description": "Stay on Go 1.26 until Fedora ships Go 1.27 (the code has to build with Fedora's Go): no minor/major of the golang image, the go directive and the toolchain",
+      "matchDatasources": [
+        "docker",
+        "golang-version"
+      ],
+      "matchPackageNames": [
+        "golang",
+        "docker.io/library/golang",
+        "go"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "enabled": false
+    }
+  ]
+}

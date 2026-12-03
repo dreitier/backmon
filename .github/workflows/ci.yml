@@ -35,7 +35,7 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # single source of truth for the golangci-lint version: .pre-commit-config.yaml (updated by Dependabot)
+      # single source of truth for the golangci-lint version: .pre-commit-config.yaml (updated by Renovate)
       - name: Read golangci-lint version from .pre-commit-config.yaml
         id: versions
         run: |
@@ -59,7 +59,7 @@ jobs:
         with:
           version: ${{ steps.versions.outputs.golangci-lint }}
 
-      # pre-commit version: .github/requirements-ci.txt (Dependabot)
+      # pre-commit version: .github/requirements-ci.txt (Renovate)
       - name: Install pre-commit
         if: ${{ !cancelled() }}
         run: pipx install "$(grep -E '^pre-commit==' .github/requirements-ci.txt)"
@@ -71,7 +71,7 @@ jobs:
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
       # The hooks of .pre-commit-config.yaml (actionlint, file checks), exactly as locally. Also fails if a
-      # hook revision doesn't exist (e.g. a broken Dependabot update): every hook repository is cloned,
+      # hook revision doesn't exist (e.g. a broken Renovate update): every hook repository is cloned,
       # skipped hooks included. The golangci-lint hooks are skipped, golangci-lint-action above runs them.
       - name: pre-commit
         if: ${{ !cancelled() }}
@@ -180,10 +180,10 @@ jobs:
           python3 .github/scripts/coverage-report.py current/coverage.out base/coverage.out > coverage-report.md
           cat coverage-report.md >> "$GITHUB_STEP_SUMMARY"
 
-      # one comment per PR, updated on every push; not possible for PRs from forks or Dependabot
-      # (read-only token), the report is in the job summary then
+      # one comment per PR, updated on every push; not possible for PRs from forks (read-only token), the
+      # report is in the job summary then
       - name: Comment on pull request
-        if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+        if: github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}

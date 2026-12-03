@@ -3,7 +3,8 @@
   "description": "backmon: Go modules, Dockerfile base images (tags and digests), GitHub Actions, pre-commit hooks, CI tools. PR titles decide the release: build(deps) → patch release (code and image that users run), ci(deps) → none.",
   "extends": [
     "github>dreitier/shared-ci-components//renovate/default",
-    "github>dreitier/shared-ci-components//renovate/ci-tooling"
+    "github>dreitier/shared-ci-components//renovate/ci-tooling",
+    "github>dreitier/shared-ci-components//renovate/automerge-patch"
   ],
   "postUpdateOptions": [
     "gomodTidy"

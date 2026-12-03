@@ -205,7 +205,7 @@ The S3 integration tests in `storage/provider/s3_integration_test.go` run agains
 
 ### Base images
 
-The Dockerfile's base images are pinned by digest; Dependabot keeps tags and digests up to date. To refresh the digests by hand, run `make pin-images` (requires Docker).
+The Dockerfile's base images are pinned by digest; Renovate keeps tags and digests up to date. To refresh the digests by hand, run `make pin-images` (requires Docker).
 
 ## Changelog
 The changelog is kept in the [CHANGELOG.md](CHANGELOG.md) file.

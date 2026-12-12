@@ -20,6 +20,8 @@ type ClientConfiguration struct {
 	Token             string
 	AutoDiscoverDisks bool
 	Disks             *DisksConfiguration
+	// TLSCAFile is the path to a PEM file with additional CA certificates to trust, e.g. for a self-signed S3 endpoint
+	TLSCAFile string
 	// GCS is set for Google Cloud Storage environments only; Endpoint, Proxy, AutoDiscoverDisks and Disks apply as well
 	GCS *GCSConfiguration
 }

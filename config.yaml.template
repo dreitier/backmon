@@ -39,6 +39,9 @@ environments:
       endpoint: http://my-minio-endpoint:9000
       # optional: HTTP proxy for all requests of this environment; without it, HTTP_PROXY/HTTPS_PROXY/NO_PROXY apply
       proxy: http://my-proxy:3128
+      # optional: PEM file with the CA certificate(s) of an HTTPS endpoint with a self-signed certificate;
+      # preferable over tls_skip_verify, which disables the certificate verification completely
+      # tls_ca_file: /etc/backmon/minio-ca.pem
 
   # Google Cloud Storage: each bucket is a disk
   gcs-environment:

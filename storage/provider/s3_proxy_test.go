@@ -2,8 +2,11 @@ package provider
 
 import (
 	"context"
+	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -110,6 +113,68 @@ func TestS3Client_tlsSkipVerify_acceptsSelfSignedCertificate(t *testing.T) {
 		if !skipVerify && err == nil {
 			t.Error("expected the self-signed certificate to be rejected without tls_skip_verify")
 		}
+	}
+}
+
+// `tls_ca_file` makes the self-signed certificate of the endpoint trusted without disabling the verification
+func TestS3Client_tlsCAFile_trustsSelfSignedCertificate(t *testing.T) {
+	endpoint := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/xml")
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?><ListAllMyBucketsResult><Buckets></Buckets></ListAllMyBucketsResult>`))
+	}))
+	defer endpoint.Close()
+
+	// a certificate of another server must not be accepted for the endpoint
+	other := httptest.NewTLSServer(http.NotFoundHandler())
+	defer other.Close()
+
+	for name, tc := range map[string]struct {
+		server  *httptest.Server
+		success bool
+	}{
+		"certificate of the endpoint": {endpoint, true},
+		"unrelated certificate":       {other, false},
+	} {
+		caFile := filepath.Join(t.TempDir(), "ca.pem")
+		content := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: tc.server.Certificate().Raw})
+
+		if err := os.WriteFile(caFile, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		c := &S3Client{
+			TLSCAFile:      caFile,
+			Region:         "eu-central-1",
+			AccessKey:      "key",
+			SecretKey:      "secret",
+			ForcePathStyle: true,
+			Endpoint:       endpoint.URL,
+		}
+
+		client, err := getClient(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, err = client.ListBuckets(context.Background(), &s3.ListBucketsInput{}, func(o *s3.Options) {
+			o.RetryMaxAttempts = 1
+		})
+
+		if tc.success && err != nil {
+			t.Errorf("%s: request failed: %v", name, err)
+		}
+
+		if !tc.success && err == nil {
+			t.Errorf("%s: expected the certificate of the endpoint to be rejected", name)
+		}
+	}
+}
+
+func TestS3Client_httpClient_rejectsInvalidTLSCAFile(t *testing.T) {
+	c := &S3Client{TLSCAFile: filepath.Join(t.TempDir(), "missing.pem"), Region: "eu-central-1", AccessKey: "key", SecretKey: "secret"}
+
+	if _, err := c.httpClient(); err == nil {
+		t.Error("expected an error from httpClient")
 	}
 }
 

@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -38,6 +39,8 @@ type S3Client struct {
 	Region        string
 	Endpoint      string
 	TLSSkipVerify bool
+	// TLSCAFile is the path to a PEM file with additional CA certificates to trust for the endpoint
+	TLSCAFile string
 	// Proxy is the URL of an HTTP proxy for all requests of this client; empty means the proxy of the process environment
 	Proxy             string
 	ForcePathStyle    bool
@@ -171,8 +174,23 @@ func getClient(c *S3Client) (*s3.Client, error) {
 
 // httpClient returns a customized HTTP client, or nil if the default client of the SDK is sufficient
 func (c *S3Client) httpClient() (aws.HTTPClient, error) {
-	if !c.TLSSkipVerify && c.Proxy == "" {
+	if !c.TLSSkipVerify && c.TLSCAFile == "" && c.Proxy == "" {
 		return nil, nil
+	}
+
+	var rootCAs *x509.CertPool
+
+	if c.TLSCAFile != "" {
+		var err error
+		rootCAs, err = cfg.LoadCertPool(c.TLSCAFile)
+
+		if err != nil {
+			return nil, fmt.Errorf("invalid tls_ca_file for environment %#q: %w", c.EnvName, err)
+		}
+	}
+
+	if c.TLSSkipVerify {
+		log.Warnf("TLS certificate verification is disabled for environment %#q (tls_skip_verify); consider tls_ca_file instead", c.EnvName)
 	}
 
 	var proxyURL *url.URL
@@ -193,13 +211,17 @@ func (c *S3Client) httpClient() (aws.HTTPClient, error) {
 			tr.Proxy = http.ProxyURL(proxyURL)
 		}
 
-		if c.TLSSkipVerify {
-			if tr.TLSClientConfig == nil {
-				tr.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
-			}
+		if (rootCAs != nil || c.TLSSkipVerify) && tr.TLSClientConfig == nil {
+			tr.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+		}
 
+		if rootCAs != nil {
+			tr.TLSClientConfig.RootCAs = rootCAs
+		}
+
+		if c.TLSSkipVerify {
 			// explicit opt-in via `tls_skip_verify`, e.g. for MinIO with self-signed certificates
-			tr.TLSClientConfig.InsecureSkipVerify = true
+			tr.TLSClientConfig.InsecureSkipVerify = true //nolint:gosec // G402: explicit opt-in via `tls_skip_verify`
 		}
 	}), nil
 }

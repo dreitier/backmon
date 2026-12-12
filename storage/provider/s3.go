@@ -199,7 +199,7 @@ func (c *S3Client) httpClient() (aws.HTTPClient, error) {
 			}
 
 			// explicit opt-in via `tls_skip_verify`, e.g. for MinIO with self-signed certificates
-			tr.TLSClientConfig.InsecureSkipVerify = true
+			tr.TLSClientConfig.InsecureSkipVerify = true //nolint:gosec // G402: explicit opt-in via `tls_skip_verify`
 		}
 	}), nil
 }

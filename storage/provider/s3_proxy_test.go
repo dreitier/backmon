@@ -2,7 +2,14 @@ package provider
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/pem"
+	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -124,19 +131,16 @@ func TestS3Client_tlsCAFile_trustsSelfSignedCertificate(t *testing.T) {
 	}))
 	defer endpoint.Close()
 
-	// a certificate of another server must not be accepted for the endpoint
-	other := httptest.NewTLSServer(http.NotFoundHandler())
-	defer other.Close()
-
 	for name, tc := range map[string]struct {
-		server  *httptest.Server
-		success bool
+		certificate []byte
+		success     bool
 	}{
-		"certificate of the endpoint": {endpoint, true},
-		"unrelated certificate":       {other, false},
+		"certificate of the endpoint": {endpoint.Certificate().Raw, true},
+		// all servers of httptest share the same certificate, so another server's certificate would be trusted as well
+		"unrelated certificate": {newSelfSignedCertificate(t), false},
 	} {
 		caFile := filepath.Join(t.TempDir(), "ca.pem")
-		content := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: tc.server.Certificate().Raw})
+		content := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: tc.certificate})
 
 		if err := os.WriteFile(caFile, content, 0o600); err != nil {
 			t.Fatal(err)
@@ -168,6 +172,34 @@ func TestS3Client_tlsCAFile_trustsSelfSignedCertificate(t *testing.T) {
 			t.Errorf("%s: expected the certificate of the endpoint to be rejected", name)
 		}
 	}
+}
+
+// newSelfSignedCertificate returns a DER encoded self-signed CA certificate for 127.0.0.1, unrelated to the one of httptest
+func newSelfSignedCertificate(t *testing.T) []byte {
+	t.Helper()
+
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	template := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "backmon test CA"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
+		IPAddresses:           []net.IP{net.IPv4(127, 0, 0, 1)},
+	}
+
+	certificate, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return certificate
 }
 
 func TestS3Client_httpClient_rejectsInvalidTLSCAFile(t *testing.T) {

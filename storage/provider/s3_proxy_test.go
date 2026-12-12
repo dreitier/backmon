@@ -2,8 +2,18 @@ package provider
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -110,6 +120,93 @@ func TestS3Client_tlsSkipVerify_acceptsSelfSignedCertificate(t *testing.T) {
 		if !skipVerify && err == nil {
 			t.Error("expected the self-signed certificate to be rejected without tls_skip_verify")
 		}
+	}
+}
+
+// `tls_ca_file` makes the self-signed certificate of the endpoint trusted without disabling the verification
+func TestS3Client_tlsCAFile_trustsSelfSignedCertificate(t *testing.T) {
+	endpoint := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/xml")
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?><ListAllMyBucketsResult><Buckets></Buckets></ListAllMyBucketsResult>`))
+	}))
+	defer endpoint.Close()
+
+	for name, tc := range map[string]struct {
+		certificate []byte
+		success     bool
+	}{
+		"certificate of the endpoint": {endpoint.Certificate().Raw, true},
+		// all servers of httptest share the same certificate, so another server's certificate would be trusted as well
+		"unrelated certificate": {newSelfSignedCertificate(t), false},
+	} {
+		caFile := filepath.Join(t.TempDir(), "ca.pem")
+		content := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: tc.certificate})
+
+		if err := os.WriteFile(caFile, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		c := &S3Client{
+			TLSCAFile:      caFile,
+			Region:         "eu-central-1",
+			AccessKey:      "key",
+			SecretKey:      "secret",
+			ForcePathStyle: true,
+			Endpoint:       endpoint.URL,
+		}
+
+		client, err := getClient(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, err = client.ListBuckets(context.Background(), &s3.ListBucketsInput{}, func(o *s3.Options) {
+			o.RetryMaxAttempts = 1
+		})
+
+		if tc.success && err != nil {
+			t.Errorf("%s: request failed: %v", name, err)
+		}
+
+		if !tc.success && err == nil {
+			t.Errorf("%s: expected the certificate of the endpoint to be rejected", name)
+		}
+	}
+}
+
+// newSelfSignedCertificate returns a DER encoded self-signed CA certificate for 127.0.0.1, unrelated to the one of httptest
+func newSelfSignedCertificate(t *testing.T) []byte {
+	t.Helper()
+
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	template := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "backmon test CA"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
+		IPAddresses:           []net.IP{net.IPv4(127, 0, 0, 1)},
+	}
+
+	certificate, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return certificate
+}
+
+func TestS3Client_httpClient_rejectsInvalidTLSCAFile(t *testing.T) {
+	c := &S3Client{TLSCAFile: filepath.Join(t.TempDir(), "missing.pem"), Region: "eu-central-1", AccessKey: "key", SecretKey: "secret"}
+
+	if _, err := c.httpClient(); err == nil {
+		t.Error("expected an error from httpClient")
 	}
 }
 

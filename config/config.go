@@ -454,6 +454,7 @@ func parseEnvironmentSection(cfg Raw, envName string) (*EnvironmentConfiguration
 	const paramRegion = "region"
 	const paramForcePathStyle = "force_path_style"
 	const paramTLSSkipVerify = "tls_skip_verify"
+	const paramTLSCAFile = "tls_ca_file"
 	const paramProxy = "proxy"
 	const paramAccessKeyId = "access_key_id"
 	const paramSecretAccessKey = "secret_access_key"
@@ -493,6 +494,11 @@ func parseEnvironmentSection(cfg Raw, envName string) (*EnvironmentConfiguration
 			tlsSkipVerify = s3Cfg.Bool(paramTLSSkipVerify)
 		}
 
+		tlsCAFile := s3Cfg.String(paramTLSCAFile)
+		if err := validateTLSCAFile(tlsCAFile, tlsSkipVerify, envName); err != nil {
+			return nil, err
+		}
+
 		proxy := s3Cfg.String(paramProxy)
 		if err := validateProxy(proxy, envName); err != nil {
 			return nil, err
@@ -510,6 +516,7 @@ func parseEnvironmentSection(cfg Raw, envName string) (*EnvironmentConfiguration
 			Region:            region,
 			ForcePathStyle:    forcePathStyle,
 			TLSSkipVerify:     tlsSkipVerify,
+			TLSCAFile:         tlsCAFile,
 			Proxy:             proxy,
 			AccessKey:         s3Cfg.String(paramAccessKeyId),
 			SecretKey:         s3Cfg.String(paramSecretAccessKey),
@@ -552,6 +559,23 @@ func validateProxy(proxy string, envName string) error {
 	proxyURL, err := url.Parse(proxy)
 	if err != nil || proxyURL.Scheme == "" || proxyURL.Host == "" {
 		return fmt.Errorf("parameter 'proxy' of environment %s is not a valid URL like http://proxy:3128", envName)
+	}
+
+	return nil
+}
+
+// validateTLSCAFile fails early: an unreadable or empty CA file would otherwise only show up as failing storage requests
+func validateTLSCAFile(caFile string, tlsSkipVerify bool, envName string) error {
+	if caFile == "" {
+		return nil
+	}
+
+	if tlsSkipVerify {
+		return fmt.Errorf("parameters 'tls_ca_file' and 'tls_skip_verify' of environment %s are mutually exclusive", envName)
+	}
+
+	if _, err := LoadCertPool(caFile); err != nil {
+		return fmt.Errorf("parameter 'tls_ca_file' of environment %s: %w", envName, err)
 	}
 
 	return nil

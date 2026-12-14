@@ -303,12 +303,12 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: go
           build-mode: autobuild
 
-      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           # same category on PRs (ci.yml) and on main (release.yml calls ci.yml), so PRs can be compared with main
           category: /language:go
@@ -389,6 +389,6 @@ jobs:
       # CRITICAL/HIGH with a fix, SARIF to the Security tab (category trivy), exit code 0:
       # reporting only; govulncheck is the blocking gate for Go code
       - name: Scan image with Trivy
-        uses: dreitier/shared-ci-components/trivy-scan@6f67ee127bb4c7bc5bf428b749f38903a9b0f7e5 # v1.5.1
+        uses: dreitier/shared-ci-components/trivy-scan@b4a8735b4dab27cc96bfe3897738382d9c037c7d # v1.5.2
         with:
           image: backmon:ci

@@ -2,12 +2,12 @@ module github.com/dreitier/backmon
 
 require (
 	code.cloudfoundry.org/bytefmt v0.102.0
-	github.com/aws/aws-sdk-go-v2 v1.50.0
+	github.com/aws/aws-sdk-go-v2 v1.51.0
 	github.com/aws/aws-sdk-go-v2/config v1.34.0
 	github.com/aws/aws-sdk-go-v2/credentials v1.22.0
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.0
 	github.com/aws/aws-sdk-go-v2/service/sts v1.57.0
-	github.com/aws/smithy-go v1.30.1
+	github.com/aws/smithy-go v1.31.1
 	github.com/davecgh/go-spew v1.1.1
 	github.com/goji/httpauth v0.0.0-20160601135302-2da839ab0f4d
 	github.com/gorhill/cronexpr v0.0.0-20180427100037-88b0669f7d75

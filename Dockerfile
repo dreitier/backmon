@@ -2,7 +2,7 @@
 
 # Builder runs on the host platform and cross-compiles for the target platform,
 # so multi-arch images don't need QEMU.
-FROM --platform=$BUILDPLATFORM golang:1.26@sha256:52edb89cb5abbbf414688a978cbeda6092857274330dcc81ffb7fa02d2f4c555 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.26@sha256:32e4116251cf38ec753a68834050bf4c973d3fd6678ffc02a0d932d1bcd4b0f3 AS builder
 
 ARG TARGETOS
 ARG TARGETARCH

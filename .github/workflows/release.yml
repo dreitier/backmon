@@ -53,7 +53,7 @@ jobs:
       # (tag x.y.z, CHANGELOG.md, GitHub release without PR comments)
       - name: Run semantic-release
         id: release
-        uses: dreitier/shared-ci-components/semantic-release@22e5cd6f35cba56ca2cb8ba027a2d899a6bc1e8c # v1.5.3
+        uses: dreitier/shared-ci-components/semantic-release@303eb45ac1e0544450c889ac7593441520497ec5 # v1.5.4
         with:
           app-client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
@@ -83,7 +83,7 @@ jobs:
       # cosign signs checksums.txt (signs: in .goreleaser.yaml)
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: v3.1.6
+          cosign-release: v3.1.7
 
       # syft generates the SBOMs configured in .goreleaser.yaml
       - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
@@ -176,7 +176,7 @@ jobs:
       # keyless Sigstore signatures (GitHub OIDC identity of this workflow), verifiable with `cosign verify`;
       # the provenance comes from actions/attest-build-provenance below
       - name: Sign images
-        uses: dreitier/shared-ci-components/cosign-sign@22e5cd6f35cba56ca2cb8ba027a2d899a6bc1e8c # v1.5.3
+        uses: dreitier/shared-ci-components/cosign-sign@303eb45ac1e0544450c889ac7593441520497ec5 # v1.5.4
         with:
           images: |
             index.docker.io/dreitier/backmon
@@ -208,12 +208,12 @@ jobs:
     steps:
       - name: Generate SBOM
         id: sbom
-        uses: dreitier/shared-ci-components/sbom@22e5cd6f35cba56ca2cb8ba027a2d899a6bc1e8c # v1.5.3
+        uses: dreitier/shared-ci-components/sbom@303eb45ac1e0544450c889ac7593441520497ec5 # v1.5.4
         with:
           image: ghcr.io/dreitier/backmon@${{ needs.image.outputs.digest }}
 
       - name: Upload to Dependency-Track
-        uses: dreitier/shared-ci-components/dependency-track-upload@22e5cd6f35cba56ca2cb8ba027a2d899a6bc1e8c # v1.5.3
+        uses: dreitier/shared-ci-components/dependency-track-upload@303eb45ac1e0544450c889ac7593441520497ec5 # v1.5.4
         with:
           api-key: ${{ secrets.DEPENDENCYTRACK_API_KEY }}
           bom: ${{ steps.sbom.outputs.file }}

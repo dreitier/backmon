@@ -389,6 +389,6 @@ jobs:
       # CRITICAL/HIGH with a fix, SARIF to the Security tab (category trivy), exit code 0:
       # reporting only; govulncheck is the blocking gate for Go code
       - name: Scan image with Trivy
-        uses: dreitier/shared-ci-components/trivy-scan@149140cd9bf6186aaf11e8ea7beb6c9e43e1f913 # v1.5.5
+        uses: dreitier/shared-ci-components/trivy-scan@a8124ed352b024c79a56af8f4889c58c2f8538b2 # v2.0.0
         with:
           image: backmon:ci

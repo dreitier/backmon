@@ -19,3 +19,4 @@ config.yaml
 backmon
 selfsigned.*
 dist
+.claude/settings.local.json

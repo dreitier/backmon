@@ -338,11 +338,6 @@ func TestRouter_downloadsLatestFileOfGroup(t *testing.T) {
 
 	rec := request(http.MethodGet, apiPath(testDiskName, "my-backups", "pgdump", groups[0]), true)
 
-	// shortcut: files of a local disk can't be downloaded until the path fix of PR #45 is merged; fail here afterwards
-	if rec.Code == http.StatusNotFound {
-		t.Skip("downloading from a local disk needs the path fix of PR #45")
-	}
-
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, body = %q", rec.Code, rec.Body.String())
 	}

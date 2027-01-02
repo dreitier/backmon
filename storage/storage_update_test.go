@@ -1,9 +1,15 @@
 package storage
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/dreitier/backmon/metrics"
 )
@@ -229,5 +235,98 @@ func TestUpdateDiskInfo_dropsDisksRemovedOnTheClient(t *testing.T) {
 
 	if len(client.Disks) != 0 {
 		t.Errorf("got disks %v, want the removed disk to be dropped", client.Disks)
+	}
+}
+
+// youngCount scrapes the metrics endpoint and returns the
+// backmon_backup_file_young_count value for the given file label
+func youngCount(t *testing.T, file string) float64 {
+	t.Helper()
+
+	recorder := httptest.NewRecorder()
+	metrics.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("metrics endpoint returned %d", recorder.Code)
+	}
+
+	for _, line := range strings.Split(recorder.Body.String(), "\n") {
+		if !strings.HasPrefix(line, "backmon_backup_file_young_count{") ||
+			!strings.Contains(line, fmt.Sprintf("file=%q", file)) {
+			continue
+		}
+
+		value, err := strconv.ParseFloat(strings.TrimSpace(line[strings.LastIndex(line, " ")+1:]), 64)
+		if err != nil {
+			t.Fatalf("cannot parse metric line %q: %v", line, err)
+		}
+
+		return value
+	}
+
+	t.Fatalf("no backmon_backup_file_young_count metric for file %q in:\n%s", file, recorder.Body.String())
+	return 0
+}
+
+// TestUpdateDiskInfo_youngCountWithRetentionAge is a regression test for
+// https://github.com/dreitier/backmon/issues/21, where
+// backmon_backup_file_young_count reported 0 for every file group although
+// retention-age was configured. It uses the definitions from the report
+// (wrapped in the directories key the snippet omits) on a local disk.
+func TestUpdateDiskInfo_youngCountWithRetentionAge(t *testing.T) {
+	now := time.Now().UTC()
+	today := now.Format("20060102")
+	yesterday := now.AddDate(0, 0, -1).Format("20060102")
+	thirtyDaysAgo := now.AddDate(0, 0, -30).Format("20060102")
+
+	useLocalDisk(t, map[string]string{
+		"backup_definitions.yaml": `---
+directories:
+  './pfsense-backup':
+    defaults:
+      schedule: 05 04 * * *
+      purge: false
+    files:
+      '%Y%M%D-config.xml':
+        alias: pfSense
+        retention-count: 14
+        retention-age: 14d
+  './freeipa-backup/{{date}}':
+    fuse:
+      - 'date'
+    defaults:
+      schedule: 30 21 * * *
+      purge: false
+    files:
+      'header':
+        retention-count: 14
+        retention-age: 14d
+      'ipa-full.tar':
+        retention-count: 14
+        retention-age: 14d
+`,
+		// the file dated today is younger than the retention age, the one
+		// dated 30 days ago is not
+		"pfsense-backup/" + today + "-config.xml":         "young",
+		"pfsense-backup/" + thirtyDaysAgo + "-config.xml": "old",
+		// files without a date in their name fall back to their
+		// modification time; both header files were just written
+		"freeipa-backup/" + today + "/header":       "young",
+		"freeipa-backup/" + today + "/ipa-full.tar": "young",
+		"freeipa-backup/" + yesterday + "/header":   "young",
+	})
+
+	UpdateDiskInfo()
+
+	if got := youngCount(t, "pfSense"); got != 1 {
+		t.Errorf("young_count for pfSense = %v, want 1 (only today's file)", got)
+	}
+
+	if got := youngCount(t, "header"); got != 2 {
+		t.Errorf("young_count for header = %v, want 2 (both files just written)", got)
+	}
+
+	if got := youngCount(t, "ipa-full.tar"); got != 1 {
+		t.Errorf("young_count for ipa-full.tar = %v, want 1", got)
 	}
 }
